@@ -1,0 +1,42 @@
+name: thingshop2
+
+services:
+  db:
+    image: postgres:18
+    environment:
+      POSTGRES_DB: thingshop
+      POSTGRES_USER: thingshop
+      POSTGRES_PASSWORD: ${DB_PASSWORD:?Set DB_PASSWORD in your local .env file}
+    volumes:
+      # PostgreSQL 18 stores its version-specific data below this directory.
+      - postgres-data:/var/lib/postgresql
+      # The official image runs this script only when initializing an empty database.
+      - type: bind
+        source: ./sql/create-tables.sql
+        target: /docker-entrypoint-initdb.d/001-create-tables.sql
+        read_only: true
+        bind:
+          create_host_path: false
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U \"$$POSTGRES_USER\" -d \"$$POSTGRES_DB\""]
+      interval: 5s
+      timeout: 3s
+      retries: 20
+      start_period: 5s
+
+  app:
+    build: .
+    ports:
+      - "127.0.0.1:5000:5000"
+    environment:
+      # Listen on the container network; the host port remains local-only.
+      SERVER_ADDRESS: 0.0.0.0
+      SPRING_DATASOURCE_URL: jdbc:postgresql://db:5432/thingshop
+      SPRING_DATASOURCE_USERNAME: thingshop
+      SPRING_DATASOURCE_PASSWORD: ${DB_PASSWORD:?Set DB_PASSWORD in your local .env file}
+    depends_on:
+      db:
+        condition: service_healthy
+
+volumes:
+  postgres-data:
