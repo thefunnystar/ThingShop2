@@ -1,39 +1,36 @@
 package com.tsp.controller;
 
-import com.tsp.entity.User;
 import com.tsp.request.*;
-import com.tsp.service.ShopService;
-import org.springframework.beans.factory.annotation.Autowired;
+import com.tsp.service.*;
 import org.springframework.web.bind.annotation.*;
 
 import java.util.Map;
 
 @RestController
 public class StoreController {
-    private ShopService shopService;
+    private final StoreService service;
 
-    @Autowired
-    public StoreController(ShopService shopService) {
-        this.shopService = shopService;
+    public StoreController(StoreService service) {
+        this.service = service;
     }
 
     @GetMapping("/stores")
     public Map<String, Object> stores() {
-        return shopService.stores();
+        return service.stores();
     }
 
     @GetMapping("/stores/{userId}")
     public Map<String, Object> store(@PathVariable int userId) {
-        return shopService.storeByUser(userId);
+        return service.storeByUser(userId);
     }
 
     @PostMapping("/stores")
     public Map<String, Object> add(@RequestBody StoreRequest request) {
-        return shopService.addStore(request);
+        return service.addStore(request);
     }
 
     @PutMapping("/stores/{id}")
     public Map<String, Object> rename(@PathVariable int id, @RequestBody StoreRequest request) {
-        return shopService.renameStore(id, request);
+        return service.renameStore(id, request);
     }
 }

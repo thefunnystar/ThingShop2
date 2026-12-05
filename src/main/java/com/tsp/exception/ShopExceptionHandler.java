@@ -37,7 +37,6 @@ public class ShopExceptionHandler extends ResponseEntityExceptionHandler {
         String message = status.value() == 400 ? "Invalid request body, parameters or ID."
                 : status.is5xxServerError() ? "An unexpected error occurred."
                 : HttpStatus.valueOf(status.value()).getReasonPhrase();
-        // Keep Spring's status, protocol headers and committed-response handling.
         return super.handleExceptionInternal(exception, response(message, status), headers, status, request);
     }
 

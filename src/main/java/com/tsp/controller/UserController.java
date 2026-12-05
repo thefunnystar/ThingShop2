@@ -2,39 +2,38 @@ package com.tsp.controller;
 
 import com.tsp.entity.User;
 import com.tsp.request.*;
-import com.tsp.service.ShopService;
-import jakarta.validation.Valid;
-import org.springframework.beans.factory.annotation.Autowired;
+import com.tsp.service.*;
 import org.springframework.web.bind.annotation.*;
 
 import java.util.Map;
 
 @RestController
 public class UserController {
-    private ShopService shopservice;
+    private final UserService service;
+    private final AuthService authService;
 
-    @Autowired
-    public UserController(ShopService shopservice) {
-        this.shopservice = shopservice;
+    public UserController(UserService service, AuthService authService) {
+        this.service = service;
+        this.authService = authService;
     }
 
     @GetMapping("/users")
     public Map<String, Object> users() {
-        return shopservice.users();
+        return service.users();
     }
 
     @PostMapping("/register")
     public Map<String, Object> register(@RequestBody User request) {
-        return shopservice.register(request);
+        return service.register(request);
     }
 
     @PostMapping("/login")
     public Map<String, Object> login(@RequestBody User request) {
-        return shopservice.login(request);
+        return authService.login(request);
     }
 
     @DeleteMapping("/users/{id}")
     public Map<String, Object> deleteUser(@PathVariable int id) {
-        return shopservice.deleteUser(id);
+        return service.deleteUser(id);
     }
 }

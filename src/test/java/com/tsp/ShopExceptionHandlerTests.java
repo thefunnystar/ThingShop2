@@ -1,10 +1,12 @@
 package com.tsp;
 
 import com.tsp.controller.*;
-import com.tsp.dao.ShopDAO;
+import com.tsp.repository.*;
+import java.util.Optional;
+import org.springframework.data.domain.Sort;
 import com.tsp.entity.User;
 import com.tsp.exception.ShopExceptionHandler;
-import com.tsp.service.ShopServiceImpl;
+import com.tsp.service.*;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
@@ -22,15 +24,24 @@ import static org.springframework.test.web.servlet.request.MockMvcRequestBuilder
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.*;
 
 class ShopExceptionHandlerTests {
-    private ShopDAO dao;
+    private UserRepository users;
+    private ProductRepository products;
+    private StoreRepository stores;
+    private CartRepository carts;
     private MockMvc mvc;
 
     @BeforeEach
     void setUp() {
-        dao = mock(ShopDAO.class);
-        var service = new ShopServiceImpl(dao, new BCryptPasswordEncoder());
-        mvc = MockMvcBuilders.standaloneSetup(new UserController(service),
-                        new StoreController(service), new ProductController(service), new CartController(service))
+        users = mock(UserRepository.class);
+        products = mock(ProductRepository.class);
+        stores = mock(StoreRepository.class);
+        carts = mock(CartRepository.class);
+        var encoder = new BCryptPasswordEncoder();
+        var productService = new ProductService(products, stores, carts);
+        var userService = new UserService(users, stores, products, carts, productService, encoder);
+        mvc = MockMvcBuilders.standaloneSetup(new UserController(userService, new AuthService(users, encoder)),
+                        new StoreController(new StoreService(stores, users, products)),
+                        new ProductController(productService), new CartController(new CartService(carts, users, products)))
                 .setControllerAdvice(new ShopExceptionHandler()).build();
     }
 
@@ -41,7 +52,7 @@ class ShopExceptionHandlerTests {
 
     @Test
     void duplicateAccountReturnsConflict() throws Exception {
-        when(dao.findUserByEmail("test@example.com")).thenReturn(new User());
+        when(users.findByEmail("test@example.com")).thenReturn(Optional.of(new User()));
         error(mvc.perform(post("/register").contentType(MediaType.APPLICATION_JSON)
                 .content("""
                         {"email":"test@example.com","fullName":"Test","password":"password"}
@@ -57,7 +68,7 @@ class ShopExceptionHandlerTests {
                 401, "Password or email not correct!");
         User user = new User();
         user.setPassword(new BCryptPasswordEncoder().encode("correct"));
-        when(dao.findUserByEmail("test@example.com")).thenReturn(user);
+        when(users.findByEmail("test@example.com")).thenReturn(Optional.of(user));
         error(mvc.perform(post("/login").contentType(MediaType.APPLICATION_JSON).content(body)),
                 401, "Password or email not correct!");
     }
@@ -85,7 +96,7 @@ class ShopExceptionHandlerTests {
         error(mvc.perform(post("/products").contentType(MediaType.APPLICATION_FORM_URLENCODED)
                 .param("store", "1").param("title", "Product").param("price", "invalid")),
                 400, "Invalid request body, parameters or ID.");
-        verifyNoInteractions(dao);
+        verifyNoInteractions(users, products, stores, carts);
     }
 
     @Test
@@ -107,14 +118,14 @@ class ShopExceptionHandlerTests {
 
     @Test
     void databaseConstraintReturnsConflictWithoutDatabaseDetails() throws Exception {
-        when(dao.findProducts()).thenThrow(new DataIntegrityViolationException("private SQL constraint details"));
+        when(products.findAll(Sort.by("id"))).thenThrow(new DataIntegrityViolationException("private SQL constraint details"));
         error(mvc.perform(get("/products")), 409, "The request conflicts with existing data.")
                 .andExpect(content().string(not(containsString("private SQL"))));
     }
 
     @Test
     void unexpectedFailureReturnsGeneric500() throws Exception {
-        when(dao.findProducts()).thenThrow(new IllegalStateException("private server details"));
+        when(products.findAll(Sort.by("id"))).thenThrow(new IllegalStateException("private server details"));
         error(mvc.perform(get("/products")), 500, "An unexpected error occurred.")
                 .andExpect(content().string(not(containsString("private server"))));
     }
